@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Eletronit - Relatório e Junção</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+    <style>
+        .image-card {
+            position: relative;
+            border: 1px solid #ddd;
+            background: #fff;
+        }
+        .os-tag {
+            background: #f8f9fa;
+            color: #000;
+            padding: 8px 12px;
+            font-weight: bold;
+            border-top: 1px solid #eee;
+            text-align: right;
+            font-family: sans-serif;
+            font-size: 14px;
+        }
+        .controls-overlay {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            display: flex;
+            gap: 8px;
+            z-index: 10;
+        }
+        .btn-action {
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 6px;
+            color: white;
+            font-size: 14px;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+        @media print {
+            .no-print { display: none !important; }
+        }
+        .loading-spinner {
+            border: 4px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top: 4px solid #fff;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Esconder input real para usar label customizado */
+        .file-input-hidden {
+            width: 0.1px;
+            height: 0.1px;
+            opacity: 0;
+            overflow: hidden;
+            position: absolute;
+            z-index: -1;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen pb-10">
+
+    <div class="no-print p-6 max-w-5xl mx-auto">
+        <!-- SEÇÃO 1: RELATÓRIO FOTOGRÁFICO -->
+        <div class="bg-white rounded-xl shadow-lg p-8 mb-6 border-t-4 border-blue-600">
+            <h1 class="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                📸 Gerenciador de Relatório Fotográfico
+            </h1>
+            
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6 border-b pb-6">
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2 uppercase tracking-wide">Número da O.S.</label>
+                    <input type="text" id="osNumber" placeholder="Ex: 2024-001" oninput="updateDisplay()"
+                        class="w-full p-3 border-2 border-gray-200 rounded-lg focus:border-blue-500 outline-none transition-all font-mono text-lg">
+                </div>
+                <div>
+                    <label class="block text-sm font-bold text-gray-700 mb-2 uppercase tracking-wide">Adicionar Imagens</label>
+                    <label for="imageInput" class="flex items-center justify-center w-full p-3 border-2 border-dashed border-blue-300 rounded-lg bg-blue-50 hover:bg-blue-100 cursor-pointer transition-colors text-blue-700 font-semibold">
+                        <span>➕ Selecionar Fotos</span>
+                    </label>
+                    <input type="file" id="imageInput" multiple accept="image/*" class="file-input-hidden">
+                </div>
+            </div>
+
+            <div class="flex flex-wrap gap-4 items-center justify-between">
+                <div class="flex gap-4">
+                    <button id="btnPrint" onclick="handlePrint()" class="bg-green-600 hover:bg-green-700 text-white px-8 py-4 rounded-lg font-bold transition-all shadow-lg flex items-center gap-3 active:scale-95">
+                        <span class="text-xl">🖨️</span> GERAR RELATÓRIO (PDF)
+                    </button>
+                </div>
+                <button onclick="clearAll()" class="text-red-500 hover:bg-red-50 font-bold text-sm px-4 py-2 rounded-lg border border-red-100 transition-colors">
+                    LIMPAR TUDO
+                </button>
+            </div>
+        </div>
+
+        <!-- SEÇÃO 2: JUNÇÃO DE PDF -->
+        <div class="bg-white rounded-xl shadow-lg p-8 mb-6 border-t-4 border-purple-600">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6 flex items-center gap-2">
+                📂 Juntar PDFs
+            </h2>
+            <div class="mb-6">
+                <label class="block text-sm font-bold text-gray-700 mb-2 uppercase tracking-wide">Selecionar Arquivos PDF</label>
+                <label for="pdfJoinInput" class="flex items-center justify-center w-full p-3 border-2 border-dashed border-purple-300 rounded-lg bg-purple-50 hover:bg-purple-100 cursor-pointer transition-colors text-purple-700 font-semibold">
+                    <span>➕ Adicionar Arquivos PDF</span>
+                </label>
+                <input type="file" id="pdfJoinInput" multiple accept="application/pdf" class="file-input-hidden">
+                <p class="text-xs text-gray-500 mt-2 font-medium italic">* Os arquivos serão listados abaixo para você organizar a ordem.</p>
+            </div>
+
+            <div id="pdfFileList" class="mb-6 flex flex-col gap-2">
+                <!-- Lista de arquivos selecionados aparecerá aqui -->
+            </div>
+
+            <button id="btnMerge" onclick="mergePDFs()" disabled class="bg-purple-600 hover:bg-purple-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white px-8 py-4 rounded-lg font-bold transition-all shadow-lg flex items-center gap-3 active:scale-95 w-full md:w-auto justify-center">
+                <span id="mergeIcon" class="text-xl">🔗</span> 
+                <span id="mergeText">UNIR ARQUIVOS E DESCARREGAR</span>
+            </button>
+        </div>
+
+        <div class="bg-blue-50 border-l-4 border-blue-400 p-4 mb-4">
+            <p class="text-sm text-blue-800">
+                <strong>Dica:</strong> Use as setas <span class="font-bold">▲ ▼</span> para organizar a ordem das fotos e dos documentos antes de gerar o resultado final.
+            </p>
+        </div>
+    </div>
+
+    <!-- Container do Relatório (Visível no Print) -->
+    <div id="reportContainer" class="max-w-[210mm] mx-auto p-4 flex flex-col gap-6">
+        <div id="emptyState" class="text-center py-20 text-gray-400 no-print bg-white rounded-lg border-2 border-dashed border-gray-200">
+            <p class="text-xl font-medium">Nenhuma foto adicionada.</p>
+        </div>
+    </div>
+
+    <script>
+        // --- RELATÓRIO FOTOGRÁFICO ---
+        let imageList = []; 
+        const imageInput = document.getElementById('imageInput');
+        const osInput = document.getElementById('osNumber');
+        const reportContainer = document.getElementById('reportContainer');
+        const emptyState = document.getElementById('emptyState');
+
+        imageInput.addEventListener('change', function(e) {
+            const files = e.target.files;
+            if (files.length === 0) return;
+
+            const loaders = Array.from(files).map(file => {
+                return new Promise((resolve) => {
+                    const reader = new FileReader();
+                    reader.onload = (event) => resolve({ id: Date.now() + Math.random(), src: event.target.result });
+                    reader.readAsDataURL(file);
+                });
+            });
+
+            Promise.all(loaders).then(newImages => {
+                imageList = [...imageList, ...newImages];
+                updateDisplay();
+                imageInput.value = ''; // Limpa o input para permitir novas seleções
+            });
+        });
+
+        function updateDisplay() {
+            const osValue = osInput.value.trim() || "O.S. NÃO INFORMADA";
+            if (imageList.length === 0) {
+                reportContainer.innerHTML = '';
+                reportContainer.appendChild(emptyState);
+                emptyState.style.display = 'block';
+                return;
+            }
+            emptyState.style.display = 'none';
+            reportContainer.innerHTML = '';
+            imageList.forEach((item, index) => {
+                const card = document.createElement('div');
+                card.className = 'report-item image-card rounded shadow-sm bg-white overflow-hidden';
+                card.innerHTML = `
+                    <div class="no-print controls-overlay">
+                        ${index > 0 ? `<button onclick="moveImage(${index}, -1)" class="btn-action bg-blue-500" title="Subir">▲</button>` : ''}
+                        ${index < imageList.length - 1 ? `<button onclick="moveImage(${index}, 1)" class="btn-action bg-blue-500" title="Descer">▼</button>` : ''}
+                        <button onclick="removeImage(${index})" class="btn-action bg-red-600" title="Remover">✕</button>
+                    </div>
+                    <div class="w-full flex items-center justify-center bg-white p-2">
+                        <img src="${item.src}" class="max-w-full h-auto object-contain max-h-[500px] block">
+                    </div>
+                    <div class="os-tag">ORDEM DE SERVIÇO: ${osValue}</div>
+                `;
+                reportContainer.appendChild(card);
+            });
+        }
+
+        function moveImage(index, dir) {
+            [imageList[index], imageList[index + dir]] = [imageList[index + dir], imageList[index]];
+            updateDisplay();
+        }
+
+        function removeImage(index) {
+            imageList.splice(index, 1);
+            updateDisplay();
+        }
+
+        function clearAll() {
+            if (confirm("Deseja apagar todas as imagens?")) { imageList = []; updateDisplay(); }
+        }
+
+        function handlePrint() {
+            if (imageList.length === 0) return alert("Adicione imagens!");
+            const osValue = osInput.value.trim() || "O.S. NÃO INFORMADA";
+            let html = `<html><head><title>O.S. ${osValue}</title><style>
+                body { font-family: sans-serif; margin: 0; padding: 0; background: #fff; }
+                .container { display: flex; flex-direction: column; align-items: center; padding: 10mm 0; }
+                .item { width: 92%; page-break-inside: avoid; border: 1px solid #000; margin-bottom: 8mm; display: flex; flex-direction: column; max-height: 135mm; }
+                .img-container { flex: 1; display: flex; align-items: center; justify-content: center; overflow: hidden; padding: 10px; }
+                img { max-width: 100%; max-height: 115mm; object-fit: contain; }
+                .footer { background: #f0f0f0; padding: 10px; border-top: 1px solid #000; font-weight: bold; text-align: right; font-size: 12pt; }
+                @page { size: A4; margin: 0; }
+            </style></head><body><div class="container">`;
+            imageList.forEach(i => html += `<div class="item"><div class="img-container"><img src="${i.src}"></div><div class="footer">O.S: ${osValue}</div></div>`);
+            html += `</div><script>window.onload=()=>setTimeout(()=>window.print(),500);<\/script></body></html>`;
+            const w = window.open('', '_blank');
+            w.document.write(html);
+            w.document.close();
+        }
+
+        // --- JUNÇÃO DE PDF ---
+        const pdfJoinInput = document.getElementById('pdfJoinInput');
+        const pdfFileList = document.getElementById('pdfFileList');
+        const btnMerge = document.getElementById('btnMerge');
+        const mergeText = document.getElementById('mergeText');
+        const mergeIcon = document.getElementById('mergeIcon');
+        let pdfFiles = [];
+
+        pdfJoinInput.addEventListener('change', function(e) {
+            const newFiles = Array.from(e.target.files);
+            pdfFiles = [...pdfFiles, ...newFiles];
+            renderPdfList();
+            btnMerge.disabled = pdfFiles.length < 2;
+            pdfJoinInput.value = ''; // Limpa para permitir re-seleção
+        });
+
+        function renderPdfList() {
+            pdfFileList.innerHTML = '';
+            pdfFiles.forEach((file, index) => {
+                const item = document.createElement('div');
+                item.className = 'flex items-center justify-between p-3 bg-gray-50 rounded border border-gray-200 text-sm hover:bg-gray-100 transition-colors';
+                item.innerHTML = `
+                    <div class="flex items-center gap-3 overflow-hidden">
+                        <span class="text-purple-600 font-bold w-4">${index + 1}.</span>
+                        <span class="truncate font-medium text-gray-700">📄 ${file.name}</span>
+                        <span class="text-gray-400 text-xs whitespace-nowrap">(${(file.size/1024/1024).toFixed(2)} MB)</span>
+                    </div>
+                    <div class="flex items-center gap-1">
+                        <button onclick="movePdf(${index}, -1)" class="p-1 text-gray-400 hover:text-purple-600 ${index===0?'invisible':''}">
+                            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M14.707 12.707a1 1 0 01-1.414 0L10 9.414l-3.293 3.293a1 1 0 01-1.414-1.414l4-4a1 1 0 011.414 0l4 4a1 1 0 010 1.414z" /></svg>
+                        </button>
+                        <button onclick="movePdf(${index}, 1)" class="p-1 text-gray-400 hover:text-purple-600 ${index===pdfFiles.length-1?'invisible':''}">
+                            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" /></svg>
+                        </button>
+                        <button onclick="removePdf(${index})" class="text-gray-400 hover:text-red-600 p-1 ml-2">
+                            <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" /></svg>
+                        </button>
+                    </div>
+                `;
+                pdfFileList.appendChild(item);
+            });
+        }
+
+        function movePdf(idx, dir) {
+            [pdfFiles[idx], pdfFiles[idx+dir]] = [pdfFiles[idx+dir], pdfFiles[idx]];
+            renderPdfList();
+        }
+
+        function removePdf(idx) {
+            pdfFiles.splice(idx, 1);
+            renderPdfList();
+            btnMerge.disabled = pdfFiles.length < 2;
+        }
+
+        async function mergePDFs() {
+            try {
+                btnMerge.disabled = true;
+                mergeIcon.innerHTML = '<div class="loading-spinner"></div>';
+                mergeText.innerText = "UNINDO...";
+                const mergedPdf = await PDFLib.PDFDocument.create();
+                for (const file of pdfFiles) {
+                    const bytes = await file.arrayBuffer();
+                    const pdf = await PDFLib.PDFDocument.load(bytes);
+                    const pages = await mergedPdf.copyPages(pdf, pdf.getPageIndices());
+                    pages.forEach(p => mergedPdf.addPage(p));
+                }
+                const pdfBytes = await mergedPdf.save();
+                const blob = new Blob([pdfBytes], { type: 'application/pdf' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `Eletronit_Unificado_${Date.now()}.pdf`;
+                a.click();
+                alert("PDFs unidos com sucesso!");
+            } catch (err) {
+                alert("Erro ao unir. Arquivos podem estar protegidos.");
+            } finally {
+                btnMerge.disabled = false;
+                mergeIcon.innerHTML = '🔗';
+                mergeText.innerText = "UNIR ARQUIVOS E DESCARREGAR";
+            }
+        }
+    </script>
+</body>
+</html>
